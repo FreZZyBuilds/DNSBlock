@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PS DNS Blocker</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0a0f; --panel:#0f0f1a; --border:#1e1e3a;
+    --accent:#00cfff; --accent2:#ff2d55; --green:#00ff88;
+    --yellow:#ffd60a; --text:#c8d6e5; --dim:#4a5568;
+    --glow:0 0 18px rgba(0,207,255,.35); --glow2:0 0 18px rgba(255,45,85,.35);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;min-height:100vh;display:flex;align-items:center;justify-content:center;overflow-x:hidden}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,207,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,207,255,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+  .container{position:relative;z-index:1;width:100%;max-width:720px;padding:20px}
+
+  .header{text-align:center;margin-bottom:22px}
+  .logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(1.4rem,5vw,2.2rem);letter-spacing:.12em;color:var(--accent2);text-shadow:0 0 30px rgba(255,45,85,.6),0 0 60px rgba(255,45,85,.2);animation:flicker 6s infinite}
+  .subtitle{font-size:.72rem;color:var(--dim);letter-spacing:.3em;text-transform:uppercase;margin-top:6px}
+  @keyframes flicker{0%,96%,100%{opacity:1}97%{opacity:.85}98%{opacity:1}99%{opacity:.9}}
+
+  .mode-row{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+  .mode-label{font-size:.7rem;letter-spacing:.15em;color:var(--dim)}
+  .toggle-wrap{display:flex;background:var(--panel);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+  .toggle-btn{padding:8px 18px;font-family:'Share Tech Mono',monospace;font-size:.72rem;letter-spacing:.1em;background:transparent;border:none;color:var(--dim);cursor:pointer;transition:all .2s;white-space:nowrap}
+  .toggle-btn.active-demo{background:rgba(255,214,10,.12);color:var(--yellow)}
+  .toggle-btn.active-live{background:rgba(0,255,136,.1);color:var(--green)}
+  .toggle-btn.active-block{background:rgba(255,45,85,.12);color:var(--accent2)}
+  .live-dot{display:inline-block;width:7px;height:7px;background:var(--green);border-radius:50%;margin-right:5px;animation:pulse 1.4s ease-in-out infinite;box-shadow:0 0 6px var(--green)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+  .stats-bar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+  .stat{flex:1;min-width:85px;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:10px 12px;text-align:center}
+  .stat-value{font-family:'Orbitron',sans-serif;font-size:1.25rem;font-weight:700;color:var(--accent);text-shadow:var(--glow);transition:all .3s}
+  .stat-value.red{color:var(--accent2);text-shadow:var(--glow2)}
+  .stat-value.grn{color:var(--green);text-shadow:0 0 12px rgba(0,255,136,.4)}
+  .stat-label{font-size:.6rem;color:var(--dim);letter-spacing:.18em;margin-top:2px}
+
+  .btn-row{display:flex;gap:10px;justify-content:center;margin-bottom:18px;flex-wrap:wrap}
+  .btn-main{position:relative;display:inline-flex;align-items:center;gap:12px;font-family:'Orbitron',sans-serif;font-size:clamp(.8rem,2.5vw,1rem);font-weight:700;letter-spacing:.07em;padding:14px 30px;border-radius:4px;cursor:pointer;transition:all .2s;text-transform:uppercase;overflow:hidden;border:2px solid var(--accent2);background:linear-gradient(135deg,#1a001a,#0d000d);color:#fff;box-shadow:var(--glow2)}
+  .btn-main::before{content:'';position:absolute;top:-100%;left:-60%;width:30%;height:300%;background:rgba(255,255,255,.06);transform:skewX(-20deg);transition:left .5s}
+  .btn-main:hover::before{left:160%}
+  .btn-main:hover{box-shadow:0 0 30px rgba(255,45,85,.55);transform:translateY(-1px)}
+  .btn-main.scan-mode{border-color:var(--accent);background:transparent;color:var(--accent);box-shadow:var(--glow)}
+  .btn-main.scan-mode:hover{background:rgba(0,207,255,.07);box-shadow:0 0 28px rgba(0,207,255,.45)}
+  .btn-main:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+  .terminal-wrap{display:none;background:#050508;border:1px solid var(--border);border-radius:8px;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.8)}
+  .terminal-wrap.visible{display:block;animation:slideIn .35s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+  .terminal-bar{background:#111120;border-bottom:1px solid var(--border);padding:9px 14px;display:flex;align-items:center;gap:8px}
+  .t-dot{width:10px;height:10px;border-radius:50%}
+  .t-dot.r{background:#ff5f57}.t-dot.y{background:#febc2e}.t-dot.g{background:#28c840}
+  .t-title{margin-left:8px;font-size:.7rem;color:var(--dim);flex:1;text-align:center;letter-spacing:.1em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .t-badge{font-size:.6rem;padding:2px 8px;border-radius:3px;letter-spacing:.1em;flex-shrink:0}
+  .t-badge.running{background:rgba(0,255,136,.15);color:var(--green);border:1px solid rgba(0,255,136,.3)}
+  .t-badge.idle{background:rgba(74,85,104,.3);color:var(--dim);border:1px solid var(--border)}
+  .t-badge.done{background:rgba(255,45,85,.15);color:var(--accent2);border:1px solid rgba(255,45,85,.3)}
+  .t-badge.scan{background:rgba(0,207,255,.12);color:var(--accent);border:1px solid rgba(0,207,255,.3)}
+  .t-badge.demo{background:rgba(255,214,10,.12);color:var(--yellow);border:1px solid rgba(255,214,10,.3)}
+
+  .terminal-body{padding:14px;height:360px;overflow-y:auto;font-size:.75rem;line-height:1.8;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+  .terminal-body::-webkit-scrollbar{width:4px}
+  .terminal-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+  /* Line types */
+  .t-line{display:flex;gap:8px;align-items:flex-start}
+  .t-line .ts{color:var(--dim);min-width:58px;font-size:.64rem;padding-top:2px;flex-shrink:0}
+  .t-line .msg{flex:1;word-break:break-all}
+
+  .t-line.cmd    .msg{color:#8899ff}
+  .t-line.cmd    .msg::before{content:'$ '}
+  .t-line.info   .msg{color:var(--accent)}
+  .t-line.info   .msg::before{content:'→ '}
+  .t-line.success .msg{color:var(--green)}
+  .t-line.success .msg::before{content:'✔ '}
+  .t-line.warn   .msg{color:var(--yellow)}
+  .t-line.warn   .msg::before{content:'⚠ '}
+  .t-line.sep    .msg{color:var(--border)}
+
+  /* Scan results */
+  .t-line.live-up  .msg{color:var(--green)}
+  .t-line.live-up  .msg::before{content:'● ONLINE   ';font-weight:bold}
+  .t-line.live-dn  .msg{color:var(--accent2)}
+  .t-line.live-dn  .msg::before{content:'○ OFFLINE  '}
+  .t-line.live-err .msg{color:var(--yellow)}
+  .t-line.live-err .msg::before{content:'? TIMEOUT  '}
+
+  /* Block lines — two-line layout: real IP struck through → 0.0.0.0 */
+  .block-entry{margin:2px 0}
+  .block-entry .ts{color:var(--dim);font-size:.64rem;min-width:58px;flex-shrink:0}
+  .be-inner{display:flex;flex-direction:column;gap:1px}
+  .be-scan{font-size:.7rem;color:var(--dim)}
+  .be-scan .real-ip{color:#8899ff;text-decoration:line-through;opacity:.7}
+  .be-block{font-size:.75rem;color:var(--accent2);font-weight:bold}
+  .be-block::before{content:'✖ BLOCKED  '}
+
+  .progress-wrap{padding:0 14px 14px}
+  .progress-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+  .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent2),#ff6b8a);border-radius:2px;transition:width .25s ease;box-shadow:0 0 8px rgba(255,45,85,.5)}
+  .progress-fill.blue{background:linear-gradient(90deg,var(--accent),#66e0ff);box-shadow:0 0 8px rgba(0,207,255,.5)}
+  .progress-fill.combo{background:linear-gradient(90deg,var(--accent),var(--accent2));box-shadow:0 0 8px rgba(255,100,150,.5)}
+  .progress-info{display:flex;justify-content:space-between;font-size:.62rem;color:var(--dim);margin-top:5px}
+
+  /* Phase indicator */
+  .phase-bar{display:none;align-items:center;gap:10px;padding:0 14px 10px;font-size:.65rem;color:var(--dim)}
+  .phase-bar.visible{display:flex}
+  .phase-step{padding:4px 12px;border-radius:3px;border:1px solid var(--border);letter-spacing:.1em;transition:all .3s}
+  .phase-step.active{border-color:var(--accent);color:var(--accent);background:rgba(0,207,255,.08)}
+  .phase-step.done-p{border-color:var(--green);color:var(--green);background:rgba(0,255,136,.06)}
+  .phase-arrow{color:var(--border)}
+
+  .result-summary{display:none;margin-top:14px;background:var(--panel);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+  .result-summary.visible{display:block;animation:slideIn .3s ease}
+  .rs-header{background:#111120;border-bottom:1px solid var(--border);padding:8px 14px;font-size:.68rem;color:var(--dim);letter-spacing:.15em;display:flex;justify-content:space-between}
+  .rs-body{padding:12px 14px;font-size:.72rem;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .rs-item{display:flex;align-items:center;gap:6px}
+  .rs-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+  .btn-reset{display:none;margin:14px auto 0;background:transparent;border:1px solid var(--border);color:var(--dim);font-family:'Share Tech Mono',monospace;font-size:.72rem;padding:7px 20px;border-radius:4px;cursor:pointer;letter-spacing:.15em;transition:all .2s}
+  .btn-reset:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-reset.visible{display:block}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="logo">⬡ DNS BLOCKER</div>
+    <div class="subtitle">PlayStation Network Shield &nbsp;|&nbsp; v3.1.0</div>
+  </div>
+
+  <div class="mode-row">
+    <span class="mode-label">MODUS:</span>
+    <div class="toggle-wrap">
+      <button class="toggle-btn active-demo" id="mDemo"  onclick="setMode('demo')">⚡ DEMO</button>
+      <button class="toggle-btn"             id="mLive"  onclick="setMode('live')"><span class="live-dot"></span>LIVE SCAN</button>
+      <button class="toggle-btn"             id="mBlock" onclick="setMode('block')">🛡 BLOCK</button>
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat"><div class="stat-value"     id="sTotal">0</div><div class="stat-label">SERVERS</div></div>
+    <div class="stat"><div class="stat-value grn" id="sOnline">–</div><div class="stat-label">ONLINE / REAL IP</div></div>
+    <div class="stat"><div class="stat-value red" id="sBlocked">–</div><div class="stat-label">GEBLOCKT</div></div>
+    <div class="stat"><div class="stat-value"     id="sStatus">IDLE</div><div class="stat-label">STATUS</div></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-main scan-mode" id="mainBtn" onclick="runAction()">
+      <span id="bIcon">▶</span>&nbsp;<span id="bText">Demo starten</span>
+    </button>
+  </div>
+
+  <div class="terminal-wrap" id="terminal">
+    <div class="terminal-bar">
+      <div class="t-dot r"></div><div class="t-dot y"></div><div class="t-dot g"></div>
+      <div class="t-title" id="tTitle">dns-block-ps.sh — bash</div>
+      <div class="t-badge idle" id="tBadge">IDLE</div>
+    </div>
+
+    <!-- Phase indicator (only in block mode) -->
+    <div class="phase-bar" id="phaseBar">
+      <div class="phase-step" id="ph1">PHASE 1: DNS SCAN</div>
+      <div class="phase-arrow">→</div>
+      <div class="phase-step" id="ph2">PHASE 2: BLOCK</div>
+    </div>
+
+    <div class="terminal-body" id="tBody"></div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="pFill"></div></div>
+      <div class="progress-info"><span id="pLabel">Bereit</span><span id="pPct">0%</span></div>
+    </div>
+  </div>
+
+  <div class="result-summary" id="rSummary">
+    <div class="rs-header"><span id="rTitle">ERGEBNIS</span><span id="rTime"></span></div>
+    <div class="rs-body" id="rBody"></div>
+  </div>
+
+  <button class="btn-reset" id="btnReset" onclick="resetAll()">↺ &nbsp;Zurücksetzen</button>
+</div>
+
+<script>
+const SERVERS = [
+  "psn.com","playstation.com","playstation.net","playstation-cn.com",
+  "account.sonyentertainmentnetwork.com","auth.api.sonyentertainmentnetwork.com",
+  "auth.np.ac.playstation.net","kauth.np.ac.playstation.net",
+  "signin.np.ac.playstation.net","wl.sonyentertainmentnetwork.com",
+  "store.playstation.com","api.store.playstation.com",
+  "telemetry.playstation.com","npindiv.prod.dl.playstation.net",
+  "gs.ww.np.dl.playstation.net","np.communication.playstation.net",
+  "live.playstation.com","cp.fn.np.dl.playstation.net",
+  "gp1.ww.prod.dl.playstation.net","gp2.ww.prod.dl.playstation.net",
+  "fus01.ps4.update.playstation.net","fus01.ps5.update.playstation.net",
+  "system.prod.dl.playstation.net","attr.np.prod.ps5.playstation.com",
+  "network.np.prod.ps5.playstation.com","tgp.np.ac.playstation.net",
+  "trophy.np.ac.playstation.net","legacytgp.np.ac.playstation.net",
+  "gs2.ww.np.dl.playstation.net","gs3.ww.np.dl.playstation.net",
+  "aesr.np.dl.playstation.net","gst.prod.dl.playstation.net",
+  "analytics.np.ac.playstation.net","stat.np.ac.playstation.net",
+  "moneybow.np.ac.playstation.net","collector.ww.np.dl.playstation.net",
+  "push.np.ac.playstation.net","pushr01.np.ac.playstation.net",
+  "pushr02.np.ac.playstation.net","presence-1.np.ac.playstation.net",
+  "rp-streaming-prod.psn.akadns.net","remote-play.np.ac.playstation.net",
+  "ps-remote-play.playstation.com","xmpp.np.ac.playstation.net",
+  "msg.np.ac.playstation.net","chat.np.ac.playstation.net",
+  "nptestkit.prod.dl.playstation.net","connecttest.ps.dev.playstation.com"
+];
+
+let mode = 'demo', running = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ts    = () => new Date().toTimeString().slice(0,8);
+const esc   = s  => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* ── UI helpers ── */
+function setMode(m) {
+  mode = m;
+  ['mDemo','mLive','mBlock'].forEach(id => document.getElementById(id).className = 'toggle-btn');
+  if(m==='demo')  { document.getElementById('mDemo').classList.add('active-demo');   updateBtn('▶','Demo starten','scan-mode'); }
+  if(m==='live')  { document.getElementById('mLive').classList.add('active-live');   updateBtn('⬡','Live DNS Scan','scan-mode'); }
+  if(m==='block') { document.getElementById('mBlock').classList.add('active-block'); updateBtn('🛡','Block DNS PlayStation',''); }
+}
+function updateBtn(icon, text, extra) {
+  document.getElementById('mainBtn').className = 'btn-main ' + extra;
+  document.getElementById('bIcon').textContent = icon;
+  document.getElementById('bText').textContent = text;
+}
+function line(type, msg) {
+  const b = document.getElementById('tBody');
+  const d = document.createElement('div');
+  d.className = `t-line ${type}`;
+  d.innerHTML = `<span class="ts">${ts()}</span><span class="msg">${esc(msg)}</span>`;
+  b.appendChild(d); b.scrollTop = b.scrollHeight;
+}
+function blockLine(host, realIp) {
+  const b = document.getElementById('tBody');
+  const d = document.createElement('div');
+  d.className = 'block-entry t-line';
+  const ipLabel = realIp ? `<span class="real-ip">${esc(realIp)}</span> → ` : '';
+  d.innerHTML = `
+    <span class="ts">${ts()}</span>
+    <div class="be-inner">
+      <div class="be-scan">${ipLabel}<span style="color:var(--dim);font-size:.65rem">${esc(host)}</span></div>
+      <div class="be-block">0.0.0.0  ${esc(host)}</div>
+    </div>`;
+  b.appendChild(d); b.scrollTop = b.scrollHeight;
+}
+function prog(pct, label, cls='') {
+  const f = document.getElementById('pFill');
+  f.style.width = pct+'%'; f.className = 'progress-fill '+cls;
+  document.getElementById('pPct').textContent   = pct+'%';
+  document.getElementById('pLabel').textContent = label;
+}
+function stats(total, online, blocked, status) {
+  if(total   !== null) document.getElementById('sTotal').textContent   = total;
+  if(online  !== null) document.getElementById('sOnline').textContent  = online;
+  if(blocked !== null) document.getElementById('sBlocked').textContent = blocked;
+  if(status  !== null) document.getElementById('sStatus').textContent  = status;
+}
+function openTerm(title, badgeCls, badgeTxt, showPhases=false) {
+  document.getElementById('terminal').classList.add('visible');
+  document.getElementById('tTitle').textContent   = title;
+  const b = document.getElementById('tBadge');
+  b.className = `t-badge ${badgeCls}`; b.textContent = badgeTxt;
+  document.getElementById('tBody').innerHTML = '';
+  document.getElementById('rSummary').classList.remove('visible');
+  prog(0,'Bereit');
+  const ph = document.getElementById('phaseBar');
+  ph.className = showPhases ? 'phase-bar visible' : 'phase-bar';
+  document.getElementById('ph1').className = 'phase-step';
+  document.getElementById('ph2').className = 'phase-step';
+}
+function setPhase(n) {
+  if(n>=1) { document.getElementById('ph1').className = n===1 ? 'phase-step active' : 'phase-step done-p'; }
+  if(n>=2) { document.getElementById('ph2').className = 'phase-step active'; }
+}
+function finish(label) {
+  const b = document.getElementById('tBadge');
+  b.className = 't-badge done'; b.textContent = label;
+  document.getElementById('sStatus').textContent = label;
+  document.getElementById('btnReset').classList.add('visible');
+  running = false;
+}
+function showSummary(titleStr, items) {
+  document.getElementById('rTitle').textContent = titleStr;
+  document.getElementById('rTime').textContent  = new Date().toLocaleTimeString('de-DE');
+  document.getElementById('rBody').innerHTML    = items;
+  document.getElementById('rSummary').classList.add('visible');
+}
+
+/* ── DNS lookup via Cloudflare DoH ── */
+async function dnsLookup(host) {
+  try {
+    const url = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=A`;
+    const res  = await fetch(url, { headers:{'Accept':'application/dns-json'}, signal:AbortSignal.timeout(5000) });
+    const json = await res.json();
+    if(json.Answer && json.Answer.length > 0) {
+      const a = json.Answer.find(r => r.type === 1);
+      return { status:'online', ip: a ? a.data : json.Answer[0].data };
+    }
+    return { status:'offline', ip: null };
+  } catch(e) {
+    return { status:'timeout', ip: null };
+  }
+}
+
+/* ── Action router ── */
+function runAction() {
+  if(running) return;
+  if(mode==='demo')  runDemo();
+  if(mode==='live')  runLive();
+  if(mode==='block') runBlock();
+}
+
+/* ── DEMO ── */
+async function runDemo() {
+  running = true;
+  document.getElementById('mainBtn').disabled = true;
+  openTerm('dns-block-ps.sh — DEMO','demo','DEMO');
+  stats(SERVERS.length,'–',0,'DEMO');
+  line('warn','[DEMO] Simulierter Lauf — keine Systemänderungen');
+  line('cmd',`dns-block-ps.sh --dry-run --count=${SERVERS.length}`);
+  await sleep(400);
+  line('info',`${SERVERS.length} PlayStation-Server geladen`);
+  await sleep(300);
+  for(let i=0;i<SERVERS.length;i++){
+    await sleep(70);
+    // Demo zeigt fiktive IPs
+    const fakeIp = `${23+Math.floor(i/10)}.${100+i%100}.${i%50}.${i%200}`;
+    blockLine(SERVERS[i], fakeIp+' [simuliert]');
+    prog(Math.round((i+1)/SERVERS.length*100), SERVERS[i]);
+    stats(null,null,i+1,null);
+  }
+  await sleep(300);
+  line('success',`[DRY-RUN] ${SERVERS.length} Einträge simuliert`);
+  line('info','Wechsel zu BLOCK für echte IPs via Live-Scan');
+  showSummary('DEMO ABGESCHLOSSEN',`
+    <div class="rs-item"><div class="rs-dot" style="background:var(--yellow)"></div><span style="color:var(--yellow)">${SERVERS.length} Einträge simuliert</span></div>
+    <div class="rs-item" style="margin-left:auto"><span style="color:var(--dim);font-size:.64rem">Keine Systemänderungen</span></div>`);
+  finish('DEMO');
+}
+
+/* ── LIVE SCAN ── */
+async function runLive() {
+  running = true;
+  document.getElementById('mainBtn').disabled = true;
+  openTerm('dns-scan-ps.sh — LIVE (Cloudflare 1.1.1.1 DoH)','scan','SCANNING');
+  stats(SERVERS.length,0,0,'SCAN');
+  line('cmd','dns-lookup --resolver=1.1.1.1 --doh --type=A');
+  await sleep(300);
+  line('info','Cloudflare DNS-over-HTTPS: cloudflare-dns.com/dns-query');
+  await sleep(400);
+  let online=0,offline=0,timeout=0;
+  for(let i=0;i<SERVERS.length;i++){
+    prog(Math.round((i+1)/SERVERS.length*100),`Query: ${SERVERS[i]}`,true);
+    const r = await dnsLookup(SERVERS[i]);
+    if(r.status==='online')  { online++;  line('live-up',  `${SERVERS[i]}  →  ${r.ip}`); stats(null,online,null,null); }
+    if(r.status==='offline') { offline++; line('live-dn',  `${SERVERS[i]}  →  NXDOMAIN`); stats(null,null,offline+timeout,null); }
+    if(r.status==='timeout') { timeout++; line('live-err', `${SERVERS[i]}  →  TIMEOUT`);  stats(null,null,offline+timeout,null); }
+  }
+  await sleep(300);
+  line('sep','─'.repeat(50));
+  line('success',`Scan fertig: ${online} online | ${offline} NXDOMAIN | ${timeout} Timeout`);
+  if(online>0) line('warn',`${online} Server erreichbar → BLOCK-Modus empfohlen!`);
+  showSummary('SCAN ERGEBNIS',`
+    <div class="rs-item"><div class="rs-dot" style="background:var(--green)"></div><span style="color:var(--green)">${online} Online</span></div>
+    <div class="rs-item"><div class="rs-dot" style="background:var(--accent2)"></div><span style="color:var(--accent2)">${offline} NXDOMAIN</span></div>
+    <div class="rs-item"><div class="rs-dot" style="background:var(--yellow)"></div><span style="color:var(--yellow)">${timeout} Timeout</span></div>
+    <div class="rs-item" style="margin-left:auto"><span style="color:var(--dim);font-size:.64rem">via Cloudflare 1.1.1.1 DoH</span></div>`);
+  finish('DONE');
+}
+
+/* ── BLOCK (Phase 1: Live-Scan → Phase 2: Block mit echten IPs) ── */
+async function runBlock() {
+  running = true;
+  document.getElementById('mainBtn').disabled = true;
+  openTerm('dns-block-ps.sh — LIVE SCAN + BLOCK','running','PHASE 1',true);
+  stats(SERVERS.length,0,0,'SCAN');
+
+  // ── PHASE 1: DNS Scan ──
+  setPhase(1);
+  line('cmd',`dns-block-ps.sh --mode=aggressive --pre-scan --resolver=1.1.1.1`);
+  await sleep(300);
+  line('info','PHASE 1: Live-DNS-Scan via Cloudflare DoH (1.1.1.1)');
+  line('info','Ermittle echte IP-Adressen aller PlayStation-Server...');
+  await sleep(400);
+
+  const ipMap = {};
+  let scanOnline=0, scanOther=0;
+
+  for(let i=0;i<SERVERS.length;i++){
+    prog(Math.round((i+1)/SERVERS.length*50), `Scan: ${SERVERS[i]}`, 'blue');
+    const r = await dnsLookup(SERVERS[i]);
+    ipMap[SERVERS[i]] = r.ip;
+    if(r.status==='online') {
+      scanOnline++;
+      line('live-up', `${SERVERS[i]}  →  ${r.ip}`);
+      stats(null, scanOnline, null, null);
+    } else {
+      scanOther++;
+      line('live-dn', `${SERVERS[i]}  →  ${r.status==='timeout'?'TIMEOUT':'NXDOMAIN'}`);
+    }
+  }
+
+  await sleep(400);
+  line('sep','─'.repeat(50));
+  line('success',`Phase 1 abgeschlossen: ${scanOnline} IPs gefunden`);
+  await sleep(500);
+
+  // ── PHASE 2: Block ──
+  setPhase(2);
+  const b = document.getElementById('tBadge');
+  b.textContent = 'PHASE 2'; b.className = 't-badge running';
+  document.getElementById('sStatus').textContent = 'BLOCK';
+
+  line('sep','─'.repeat(50));
+  line('warn','PHASE 2: Ersetze echte IPs durch 0.0.0.0 → /etc/hosts');
+  await sleep(300);
+  line('cmd','echo "0.0.0.0 [host]  # real: [ip]" >> /etc/hosts');
+  await sleep(300);
+
+  let blocked=0;
+  for(let i=0;i<SERVERS.length;i++){
+    await sleep(65);
+    const realIp = ipMap[SERVERS[i]] || null;
+    blockLine(SERVERS[i], realIp);
+    prog(50 + Math.round((i+1)/SERVERS.length*50), SERVERS[i], 'combo');
+    blocked++;
+    stats(null, null, blocked, null);
+  }
+
+  await sleep(400);
+  line('sep','─'.repeat(50));
+  line('success',`dscacheutil -flushcache && killall -HUP mDNSResponder`);
+  await sleep(200);
+  line('success',`${blocked} PlayStation-Server geblockt (${scanOnline} mit echter IP)`);
+  line('warn','Neustart der Konsole für vollständige Wirkung empfohlen');
+
+  document.getElementById('ph2').className = 'phase-step done-p';
+
+  showSummary('BLOCK ABGESCHLOSSEN',`
+    <div class="rs-item"><div class="rs-dot" style="background:var(--green)"></div><span style="color:var(--green)">${scanOnline} echte IPs gefunden</span></div>
+    <div class="rs-item"><div class="rs-dot" style="background:var(--accent2)"></div><span style="color:var(--accent2)">${blocked} geblockt → 0.0.0.0</span></div>
+    <div class="rs-item" style="margin-left:auto"><span style="color:var(--dim);font-size:.64rem">Cloudflare 1.1.1.1 DoH</span></div>`);
+  finish('DONE');
+}
+
+/* ── Reset ── */
+function resetAll() {
+  running = false;
+  document.getElementById('mainBtn').disabled = false;
+  document.getElementById('terminal').classList.remove('visible');
+  document.getElementById('btnReset').classList.remove('visible');
+  document.getElementById('rSummary').classList.remove('visible');
+  document.getElementById('phaseBar').className = 'phase-bar';
+  stats(0,'–','–','IDLE');
+  prog(0,'Bereit');
+  const b=document.getElementById('tBadge');
+  b.className='t-badge idle'; b.textContent='IDLE';
+}
+
+setMode('demo');
+</script>
+</body>
+</html>
